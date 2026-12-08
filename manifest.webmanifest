@@ -1,0 +1,21 @@
+{
+  "name": "Mesa de Som — Eco",
+  "short_name": "Eco",
+  "description": "Envie um áudio, ajuste o eco como numa mesa de som e baixe em MP3.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0e1013",
+  "theme_color": "#0e1013",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

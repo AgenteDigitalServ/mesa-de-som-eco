@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0e1013" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Eco" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+
+    <title>Mesa de Som — Eco</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"></script>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root{
+        --bg:#0e1013;
+        --panel:#171a1f;
+        --panel-2:#1e2229;
+        --panel-3:#121418;
+        --line:#2b3038;
+        --line-soft:#23272f;
+        --text:#eef1f4;
+        --muted:#9aa3ae;
+        --muted-2:#6e7784;
+        --teal:#2dd4bf;
+        --teal-dim:#134e4a;
+        --amber:#f5b942;
+        --red:#f26d6d;
+        --green:#4ade80;
+        --radius:14px;
+        --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        --sans:"Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0}
+      body{
+        background:
+          radial-gradient(900px 400px at 85% -80px, rgba(45,212,191,.10), transparent 60%),
+          radial-gradient(700px 380px at -10% 30%, rgba(245,185,66,.06), transparent 55%),
+          var(--bg);
+        color:var(--text);
+        font-family:var(--sans);
+        -webkit-font-smoothing:antialiased;
+      }
+      .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 40px}
+
+      /* ---------- header line ---------- */
+      .top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:6px 2px 18px}
+      .top h1{font-size:clamp(1.45rem,4.5vw,2rem);line-height:1.1;margin:0;font-weight:800;letter-spacing:-.02em}
+      .top h1 span{color:var(--teal)}
+      .top p{margin:6px 0 0;color:var(--muted);font-size:.95rem;max-width:52ch}
+      .live-dot{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:8px 12px;background:var(--panel)}
+      .live-dot i{width:8px;height:8px;border-radius:50%;background:var(--muted-2);display:inline-block}
+      .live-dot.on i{background:var(--green);box-shadow:0 0 0 4px rgba(74,222,128,.15)}
+      .live-dot.on{color:#c9f5d6}
+
+      /* ---------- dropzone ---------- */
+      .drop{
+        border:1.5px dashed #3a414c;border-radius:var(--radius);
+        background:linear-gradient(180deg, rgba(255,255,255,.025), rgba(255,255,255,0)), var(--panel);
+        padding:26px 20px;text-align:center;cursor:pointer;
+        transition:border-color .15s, background .15s, transform .15s;
+      }
+      .drop:hover,.drop:focus-visible{border-color:var(--teal);outline:none}
+      .drop.drag{border-color:var(--amber);background:#1d1a12;transform:scale(1.005)}
+      .drop .icon{
+        width:52px;height:52px;margin:0 auto 12px;border-radius:14px;
+        background:var(--teal-dim);display:grid;place-items:center;color:var(--teal);
+      }
+      .drop h2{margin:0 0 6px;font-size:1.05rem;font-weight:800}
+      .drop p{margin:0;color:var(--muted);font-size:.9rem}
+      .drop p b{color:var(--text)}
+      .drop .formats{margin-top:12px;font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;color:var(--muted-2);text-transform:uppercase}
+      .drop.has-file{border-style:solid;border-color:var(--line);text-align:left;padding:16px 18px;cursor:default}
+      .file-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+      .file-badge{width:44px;height:44px;border-radius:12px;background:#26201a;color:var(--amber);display:grid;place-items:center;flex:none}
+      .file-meta{min-width:0;flex:1}
+      .file-meta .name{font-weight:800;font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .file-meta .sub{font-family:var(--mono);font-size:.74rem;color:var(--muted);margin-top:3px}
+      .btn{
+        appearance:none;border:1px solid var(--line);background:var(--panel-2);color:var(--text);
+        font-family:var(--sans);font-weight:700;font-size:.88rem;border-radius:10px;
+        padding:9px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;justify-content:center;
+        transition:border-color .15s, background .15s, transform .1s;min-height:40px;
+      }
+      .btn:hover{border-color:#414956;background:#242932}
+      .btn:active{transform:scale(.98)}
+      .btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+      .btn.ghost{background:transparent}
+      .btn.small{min-height:36px;padding:7px 11px;font-size:.82rem}
+
+      /* ---------- console ---------- */
+      .console{
+        margin-top:16px;background:linear-gradient(180deg,#1a1e24,#14171c);
+        border:1px solid var(--line);border-radius:18px;overflow:hidden;
+        box-shadow:0 24px 50px rgba(0,0,0,.35);
+      }
+      .console.disabled .needs-file{opacity:.38;pointer-events:none;filter:saturate(.6)}
+      .strip-head{
+        display:flex;align-items:center;justify-content:space-between;gap:10px;
+        padding:12px 16px;border-bottom:1px solid var(--line-soft);
+        font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+      }
+      .strip-head .screws{display:flex;gap:14px;color:#3d444f}
+      .deck{padding:16px}
+
+      /* waveform + transport */
+      .wave-box{background:var(--panel-3);border:1px solid var(--line-soft);border-radius:12px;padding:12px 12px 8px}
+      #wave{width:100%;height:84px;display:block;cursor:pointer;border-radius:6px}
+      .time-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:.76rem;color:var(--muted);padding:6px 2px 2px}
+      .time-row b{color:var(--text);font-weight:600}
+      .time-row #waveHint{flex:1;text-align:center;min-width:120px;line-height:1.4}
+      .transport{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+      .play-btn{
+        width:56px;height:56px;border-radius:50%;border:none;cursor:pointer;flex:none;
+        background:var(--teal);color:#06251f;display:grid;place-items:center;
+        box-shadow:0 8px 22px rgba(45,212,191,.28);transition:transform .1s, background .15s;
+      }
+      .play-btn:hover{background:#4be3d0}
+      .play-btn:active{transform:scale(.96)}
+      .play-btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+      .tbtn{width:44px;height:44px;border-radius:50%;flex:none}
+      .ab{display:flex;background:var(--panel-3);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px}
+      .ab button{border:none;background:transparent;color:var(--muted);font-family:var(--sans);font-weight:800;font-size:.82rem;border-radius:999px;padding:8px 14px;cursor:pointer;min-height:36px}
+      .ab button.active{background:var(--teal);color:#06251f}
+      .ab button.active.dry{background:#e8ecf1;color:#14171c}
+      .meter-wrap{flex:1;min-width:150px}
+      .meter-label{font-family:var(--mono);font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted-2);margin-bottom:6px;display:flex;justify-content:space-between}
+      #meter{width:100%;height:16px;display:block;background:var(--panel-3);border:1px solid var(--line-soft);border-radius:5px}
+
+      /* channels grid */
+      .channels{display:grid;grid-template-columns:1fr 1fr 240px;gap:0;border-top:1px solid var(--line-soft)}
+      .channel{padding:18px 16px 20px;border-right:1px solid var(--line-soft)}
+      .channel:last-child{border-right:none}
+      .channel h3{margin:0 0 4px;font-size:.95rem;font-weight:800;display:flex;align-items:center;gap:9px}
+      .channel h3 .dot{width:9px;height:9px;border-radius:3px;flex:none}
+      .channel .desc{margin:0 0 16px;color:var(--muted);font-size:.83rem;line-height:1.45}
+      .fader{margin-bottom:18px}
+      .fader:last-child{margin-bottom:2px}
+      .fader-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+      .fader-top label{font-size:.86rem;font-weight:700}
+      .fader-top output{font-family:var(--mono);font-size:.82rem;color:var(--amber);background:#221c10;border:1px solid #3a2f16;padding:3px 8px;border-radius:6px;min-width:74px;text-align:center}
+      .fader-top output.teal{color:var(--teal);background:#0d2422;border-color:#174f4a}
+      input[type=range]{
+        -webkit-appearance:none;appearance:none;width:100%;height:36px;background:transparent;cursor:pointer;margin:0;
+      }
+      input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--teal) var(--fill,50%), #2a2f37 var(--fill,50%))}
+      input[type=range].amber::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--amber) var(--fill,50%), #2a2f37 var(--fill,50%))}
+      input[type=range]::-webkit-slider-thumb{
+        -webkit-appearance:none;width:20px;height:28px;margin-top:-10px;border-radius:6px;
+        background:linear-gradient(180deg,#f4f6f8,#c7ccd4);border:1px solid #0c0e11;
+        box-shadow:0 3px 8px rgba(0,0,0,.5), inset 0 -8px 0 rgba(0,0,0,.08);
+      }
+      input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:#2a2f37}
+      input[type=range]::-moz-range-progress{height:8px;border-radius:99px;background:var(--teal)}
+      input[type=range].amber::-moz-range-progress{background:var(--amber)}
+      input[type=range]::-moz-range-thumb{width:20px;height:28px;border-radius:6px;background:linear-gradient(180deg,#f4f6f8,#c7ccd4);border:1px solid #0c0e11;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+      input[type=range]:disabled{cursor:not-allowed;opacity:.5}
+      .scale{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.64rem;color:var(--muted-2);margin-top:2px}
+
+      .presets{display:flex;flex-wrap:wrap;gap:8px}
+      .preset{
+        border:1px solid var(--line);background:var(--panel-3);color:var(--text);border-radius:999px;
+        padding:8px 13px;font-family:var(--sans);font-weight:700;font-size:.83rem;cursor:pointer;min-height:38px;
+        transition:border-color .15s, background .15s;
+      }
+      .preset:hover{border-color:var(--teal)}
+      .preset.active{border-color:var(--teal);background:var(--teal-dim);color:#b8fff4}
+
+      .switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line-soft)}
+      .switch-row:last-of-type{border-bottom:none}
+      .switch-row .lab{font-size:.88rem;font-weight:700}
+      .switch-row .lab small{display:block;color:var(--muted);font-weight:500;font-size:.78rem;margin-top:2px}
+      .switch{position:relative;width:52px;height:36px;flex:none;display:inline-flex;align-items:center}
+      .switch input{
+        -webkit-appearance:none;appearance:none;width:52px;height:30px;flex:none;margin:0;cursor:pointer;
+        background:#2a2f37;border:1px solid var(--line);border-radius:99px;position:relative;transition:background .15s;opacity:1;
+      }
+      .switch input::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#e8ecf1;transition:left .15s}
+      .switch input:checked{background:var(--teal);border-color:var(--teal)}
+      .switch input:checked::after{left:24px;background:#06251f}
+      .switch input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+      /* export */
+      .export{
+        margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+        padding:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;
+      }
+      .export .txt{flex:1;min-width:220px}
+      .export h3{margin:0 0 5px;font-size:1rem;font-weight:800}
+      .export p{margin:0;color:var(--muted);font-size:.88rem;line-height:1.5}
+      .export-controls{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+      select{
+        background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:10px;
+        font-family:var(--sans);font-weight:700;font-size:.88rem;padding:9px 10px;min-height:48px;cursor:pointer;
+      }
+      .btn.mp3{
+        background:var(--amber);border-color:#8a6420;color:#241a02;font-size:.95rem;padding:12px 20px;min-height:48px;
+        box-shadow:0 8px 22px rgba(245,185,66,.20);
+      }
+      .btn.mp3:hover{background:#ffc95e;border-color:#8a6420}
+      .progress{width:100%;display:none}
+      .progress.show{display:block}
+      .progress .bar{height:10px;background:var(--panel-3);border:1px solid var(--line-soft);border-radius:99px;overflow:hidden}
+      .progress .bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--teal),var(--amber));transition:width .2s}
+      .progress .msg{font-family:var(--mono);font-size:.76rem;color:var(--muted);margin-top:7px}
+      .status{margin-top:12px;font-size:.88rem;color:var(--muted);display:none}
+      .status.show{display:block}
+      .status.ok{color:#9be7b1}
+      .status.err{color:#ffb1b1}
+      .status a{color:var(--amber);font-weight:800}
+
+      .tips{margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+      .tip{background:transparent;border:1px solid var(--line-soft);border-radius:12px;padding:14px}
+      .tip b{display:block;font-size:.88rem;margin-bottom:5px}
+      .tip p{margin:0;color:var(--muted);font-size:.83rem;line-height:1.5}
+
+      .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+      @media (max-width:860px){
+        .channels{grid-template-columns:1fr}
+        .channel{border-right:none;border-bottom:1px solid var(--line-soft)}
+        .channel:last-child{border-bottom:none}
+        .tips{grid-template-columns:1fr}
+        .export-controls{width:100%}
+        .export-controls .btn.mp3{flex:1}
+        .export-controls select{flex:1}
+      }
+      @media (prefers-reduced-motion: reduce){
+        *{transition:none !important}
+      }
+          @media (max-width:560px){
+        .time-row #waveHint{display:none}
+        .strip-head{flex-wrap:wrap}
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+
+      <div class="top">
+        <div>
+          <h1>Mesa de Som <span>· Eco</span></h1>
+          <p>Envie um áudio, ajuste o eco nos faders como numa mesa de som de verdade e baixe o resultado em MP3.</p>
+        </div>
+        <div class="live-dot" id="liveDot"><i></i><span id="liveTxt">Nenhum áudio</span></div>
+      </div>
+
+      <!-- Upload -->
+      <div class="drop" id="drop" role="button" tabindex="0" aria-label="Enviar arquivo de áudio">
+        <div id="dropEmpty">
+          <div class="icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </div>
+          <h2>Toque para enviar um áudio — ou arraste o arquivo aqui</h2>
+          <p>Vale <b>voz, música, podcast</b>… o eco é aplicado na hora, no seu aparelho.</p>
+          <div class="formats">MP3 · WAV · OGG · M4A · AAC · FLAC</div>
+        </div>
+        <div id="dropFile" hidden>
+          <div class="file-row">
+            <div class="file-badge" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </div>
+            <div class="file-meta">
+              <div class="name" id="fileName">—</div>
+              <div class="sub" id="fileSub">—</div>
+            </div>
+            <button class="btn ghost small" id="changeBtn" type="button">Trocar arquivo</button>
+          </div>
+        </div>
+      </div>
+      <input class="sr" type="file" id="fileInput" accept="audio/*,.mp3,.wav,.ogg,.oga,.m4a,.aac,.flac,.webm" />
+
+      <!-- Console -->
+      <section class="console disabled" id="console" aria-label="Mesa de som">
+        <div class="strip-head">
+          <span>Canal 01 — Áudio enviado</span>
+          <span class="screws" aria-hidden="true">● ●</span>
+          <span>FX — Eco / Delay</span>
+        </div>
+
+        <div class="deck needs-file">
+          <div class="wave-box">
+            <canvas id="wave" width="1000" height="168" aria-label="Forma de onda do áudio. Toque para avançar ou voltar."></canvas>
+            <div class="time-row">
+              <span><b id="curTime">0:00</b></span>
+              <span id="waveHint">Envie um áudio para ver a forma de onda</span>
+              <span><b id="durTime">0:00</b></span>
+            </div>
+          </div>
+
+          <div class="transport">
+            <button class="play-btn" id="playBtn" type="button" disabled aria-label="Tocar ou pausar">
+              <svg id="playIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+              <svg id="pauseIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:none"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+            </button>
+            <button class="btn tbtn" id="stopBtn" type="button" disabled aria-label="Parar e voltar ao início">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+            </button>
+            <button class="btn tbtn" id="backBtn" type="button" disabled aria-label="Voltar 10 segundos">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+            </button>
+
+            <div class="ab" role="group" aria-label="Comparar original e com eco">
+              <button type="button" id="abDry">Original</button>
+              <button type="button" id="abWet" class="active">Com eco</button>
+            </div>
+
+            <div class="meter-wrap">
+              <div class="meter-label"><span>Nível de saída</span><span id="meterDb">— dB</span></div>
+              <canvas id="meter" width="600" height="32"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="channels needs-file">
+          <!-- Echo channel -->
+          <div class="channel">
+            <h3><span class="dot" style="background:var(--teal)"></span>Eco (Delay)</h3>
+            <p class="desc">O som se repete em intervalos, como uma voz ecoando num salão ou cânion.</p>
+
+            <div class="fader">
+              <div class="fader-top"><label for="delayRange">Tempo do eco</label><output class="teal" id="delayOut" for="delayRange">320 ms</output></div>
+              <input type="range" id="delayRange" min="40" max="1000" step="5" value="320" />
+              <div class="scale"><span>40 ms · rápido</span><span>1000 ms · lento</span></div>
+            </div>
+
+            <div class="fader">
+              <div class="fader-top"><label for="feedbackRange">Repetições</label><output class="teal" id="feedbackOut" for="feedbackRange">45%</output></div>
+              <input type="range" id="feedbackRange" min="0" max="85" step="1" value="45" />
+              <div class="scale"><span>1 repetição</span><span>muitas repetições</span></div>
+            </div>
+
+            <div class="fader">
+              <div class="fader-top"><label for="toneRange">Brilho das repetições</label><output class="teal" id="toneOut" for="toneRange">3.200 Hz</output></div>
+              <input type="range" id="toneRange" min="500" max="9000" step="100" value="3200" />
+              <div class="scale"><span>abafado</span><span>brilhante</span></div>
+            </div>
+          </div>
+
+          <!-- Mix channel -->
+          <div class="channel">
+            <h3><span class="dot" style="background:var(--amber)"></span>Mixagem</h3>
+            <p class="desc">Quanto de eco entra na mistura e os atalhos de ambientes prontos.</p>
+
+            <div class="fader">
+              <div class="fader-top"><label for="mixRange">Quantidade de eco</label><output id="mixOut" for="mixRange">45%</output></div>
+              <input class="amber" type="range" id="mixRange" min="0" max="100" step="1" value="45" />
+              <div class="scale"><span>sem eco</span><span>só eco</span></div>
+            </div>
+
+            <div class="fader">
+              <div class="fader-top"><label for="volRange">Volume geral</label><output id="volOut" for="volRange">90%</output></div>
+              <input class="amber" type="range" id="volRange" min="0" max="100" step="1" value="90" />
+              <div class="scale"><span>0%</span><span>100%</span></div>
+            </div>
+
+            <div style="margin-top:20px">
+              <div class="fader-top" style="margin-bottom:10px"><label>Ambientes prontos</label></div>
+              <div class="presets" id="presets">
+                <button class="preset" type="button" data-preset="slap">Repetição rápida</button>
+                <button class="preset" type="button" data-preset="room">Quarto</button>
+                <button class="preset active" type="button" data-preset="hall">Sala grande</button>
+                <button class="preset" type="button" data-preset="cathedral">Catedral</button>
+                <button class="preset" type="button" data-preset="canyon">Cânion</button>
+                <button class="preset" type="button" data-preset="infinite">Infinito</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Master / options -->
+          <div class="channel">
+            <h3><span class="dot" style="background:var(--green)"></span>Saída</h3>
+            <p class="desc">Opções de reprodução do canal.</p>
+
+            <div class="switch-row">
+              <div class="lab">Eco ligado<small>Desligue para ouvir o áudio puro</small></div>
+              <label class="switch">
+                <input type="checkbox" id="echoOn" checked />
+              </label>
+            </div>
+            <div class="switch-row">
+              <div class="lab">Repetir áudio<small>Toca em loop sem parar</small></div>
+              <label class="switch">
+                <input type="checkbox" id="loopOn" />
+              </label>
+            </div>
+
+            <div style="margin-top:18px;background:var(--panel-3);border:1px solid var(--line-soft);border-radius:10px;padding:12px">
+              <div class="meter-label" style="margin-bottom:4px"><span>Resumo do efeito</span></div>
+              <p id="summary" style="margin:0;font-family:var(--mono);font-size:.76rem;line-height:1.7;color:var(--muted)">eco a cada 320 ms<br>repetições em 45%<br>mix de eco em 45%</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Export MP3 -->
+      <section class="export" aria-label="Baixar áudio com eco em MP3">
+        <div class="txt">
+          <h3>Baixar o áudio com eco — MP3</h3>
+          <p>O arquivo é gerado com exatamente os ajustes dos faders acima, incluindo a cauda final do eco. Escolha a qualidade e toque em baixar.</p>
+        </div>
+        <div class="export-controls">
+          <select id="bitrate" aria-label="Qualidade do MP3">
+            <option value="128">MP3 · 128 kbps</option>
+            <option value="192" selected>MP3 · 192 kbps</option>
+            <option value="320">MP3 · 320 kbps</option>
+          </select>
+          <button class="btn mp3" id="mp3Btn" type="button" disabled>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></svg>
+            Baixar MP3 com eco
+          </button>
+        </div>
+        <div class="progress" id="progress">
+          <div class="bar"><i id="progressBar"></i></div>
+          <div class="msg" id="progressMsg">Preparando…</div>
+        </div>
+        <div class="status" id="status" role="status"></div>
+      </section>
+
+      <div class="tips">
+        <div class="tip"><b>Voz e narração</b><p>Tempo de 120–250 ms, repetições em 25–35% e mix de 30–40% deixam a voz cheia, sem embaralhar as palavras.</p></div>
+        <div class="tip"><b>Música</b><p>Experimente “Sala grande” ou “Catedral” e suba o brilho para repetições mais presentes no fundo.</p></div>
+        <div class="tip"><b>Efeito cânion</b><p>Tempo acima de 600 ms com repetições em 55% cria aquele eco espaçado de montanha. Cuidado: a cauda deixa o MP3 um pouco mais longo que o original.</p></div>
+      </div>
+
+    </div>
+
+    <audio id="player" preload="auto" style="display:none"></audio>
+
+    <script>
+      (function(){
+        "use strict";
+        var $ = function(id){ return document.getElementById(id); };
+
+        var drop = $("drop"), fileInput = $("fileInput"), dropEmpty = $("dropEmpty"), dropFile = $("dropFile");
+        var fileNameEl = $("fileName"), fileSubEl = $("fileSub"), changeBtn = $("changeBtn");
+        var consoleEl = $("console"), liveDot = $("liveDot"), liveTxt = $("liveTxt");
+        var player = $("player");
+        var playBtn = $("playBtn"), stopBtn = $("stopBtn"), backBtn = $("backBtn");
+        var playIcon = $("playIcon"), pauseIcon = $("pauseIcon");
+        var curTimeEl = $("curTime"), durTimeEl = $("durTime"), waveHint = $("waveHint");
+        var wave = $("wave"), wctx = wave.getContext("2d");
+        var meter = $("meter"), mctx = meter.getContext("2d"), meterDb = $("meterDb");
+        var abDry = $("abDry"), abWet = $("abWet");
+        var mp3Btn = $("mp3Btn"), bitrateSel = $("bitrate");
+        var progress = $("progress"), progressBar = $("progressBar"), progressMsg = $("progressMsg");
+        var statusEl = $("status");
+
+        var ranges = {
+          delay: $("delayRange"), feedback: $("feedbackRange"), tone: $("toneRange"),
+          mix: $("mixRange"), vol: $("volRange")
+        };
+        var outs = {
+          delay: $("delayOut"), feedback: $("feedbackOut"), tone: $("toneOut"),
+          mix: $("mixOut"), vol: $("volOut")
+        };
+        var echoOn = $("echoOn"), loopOn = $("loopOn"), summaryEl = $("summary");
+
+        var PRESETS = {
+          slap:     { delay:120, feedback:15, tone:4200, mix:35 },
+          room:     { delay:180, feedback:30, tone:3600, mix:40 },
+          hall:     { delay:320, feedback:45, tone:3200, mix:45 },
+          cathedral:{ delay:550, feedback:65, tone:2400, mix:55 },
+          canyon:   { delay:700, feedback:55, tone:2800, mix:50 },
+          infinite: { delay:400, feedback:80, tone:3000, mix:60 }
+        };
+
+        var state = {
+          file: null, fileName: "", buffer: null, objectUrl: null,
+          bypass: false, exporting: false
+        };
+
+        /* ---------- audio graph ---------- */
+        var actx = null, srcNode = null, dryGain = null, wetGain = null,
+            delayNode = null, fbGain = null, fbFilter = null,
+            master = null, analyser = null;
+
+        function ensureGraph(){
+          if (actx) return;
+          var AC = window.AudioContext || window.webkitAudioContext;
+          actx = new AC();
+          srcNode = actx.createMediaElementSource(player);
+          dryGain = actx.createGain();
+          wetGain = actx.createGain();
+          delayNode = actx.createDelay(2.0);
+          fbGain = actx.createGain();
+          fbFilter = actx.createBiquadFilter();
+          fbFilter.type = "lowpass";
+          master = actx.createGain();
+          analyser = actx.createAnalyser();
+          analyser.fftSize = 512;
+
+          srcNode.connect(dryGain); dryGain.connect(master);
+          srcNode.connect(delayNode);
+          delayNode.connect(fbFilter); fbFilter.connect(fbGain); fbGain.connect(delayNode);
+          delayNode.connect(wetGain); wetGain.connect(master);
+          master.connect(analyser); analyser.connect(actx.destination);
+          applyParams();
+        }
+
+        function params(){
+          return {
+            delay: parseFloat(ranges.delay.value) / 1000,
+            feedback: parseFloat(ranges.feedback.value) / 100,
+            tone: parseFloat(ranges.tone.value),
+            mix: parseFloat(ranges.mix.value) / 100,
+            vol: parseFloat(ranges.vol.value) / 100
+          };
+        }
+        function gainsFor(p){
+          var active = echoOn.checked && !state.bypass;
+          return {
+            dry: active ? (1 - 0.4 * p.mix) : 1,
+            wet: active ? (p.mix * 0.95) : 0
+          };
+        }
+        function applyParams(){
+          var p = params(), g = gainsFor(p);
+          if (actx){
+            var t = actx.currentTime;
+            delayNode.delayTime.setTargetAtTime(p.delay, t, 0.03);
+            fbGain.gain.setTargetAtTime(p.feedback, t, 0.03);
+            fbFilter.frequency.setTargetAtTime(p.tone, t, 0.03);
+            dryGain.gain.setTargetAtTime(g.dry, t, 0.03);
+            wetGain.gain.setTargetAtTime(g.wet, t, 0.03);
+            master.gain.setTargetAtTime(p.vol, t, 0.03);
+          }
+          outs.delay.textContent = ranges.delay.value + " ms";
+          outs.feedback.textContent = ranges.feedback.value + "%";
+          outs.tone.textContent = Number(ranges.tone.value).toLocaleString("pt-BR") + " Hz";
+          outs.mix.textContent = ranges.mix.value + "%";
+          outs.vol.textContent = ranges.vol.value + "%";
+          summaryEl.innerHTML =
+            "eco a cada " + ranges.delay.value + " ms<br>" +
+            "repetições em " + ranges.feedback.value + "%<br>" +
+            "mix de eco em " + (echoOn.checked && !state.bypass ? ranges.mix.value : 0) + "%";
+          Object.keys(ranges).forEach(function(k){
+            var r = ranges[k];
+            var pct = (r.value - r.min) / (r.max - r.min) * 100;
+            r.style.setProperty("--fill", pct + "%");
+          });
+        }
+
+        /* ---------- formatting ---------- */
+        function fmt(sec){
+          if (!isFinite(sec) || sec == null) sec = 0;
+          sec = Math.max(0, Math.round(sec));
+          return Math.floor(sec/60) + ":" + String(sec%60).padStart(2,"0");
+        }
+        function fmtSize(bytes){
+          if (bytes < 1024) return bytes + " B";
+          if (bytes < 1024*1024) return (bytes/1024).toFixed(0) + " KB";
+          return (bytes/(1024*1024)).toFixed(1).replace(".", ",") + " MB";
+        }
+
+        /* ---------- waveform ---------- */
+        var peaks = [];
+        function computePeaks(buffer){
+          peaks = [];
+          var ch = buffer.getChannelData(0);
+          var ch2 = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : null;
+          var N = 220, block = Math.floor(ch.length / N) || 1;
+          for (var i=0;i<N;i++){
+            var max = 0, start = i*block;
+            for (var j=0;j<block;j+=Math.max(1, Math.floor(block/60))){
+              var v = Math.abs(ch[start+j] || 0);
+              if (ch2) v = Math.max(v, Math.abs(ch2[start+j] || 0));
+              if (v > max) max = v;
+            }
+            peaks.push(max);
+          }
+          drawWave();
+        }
+        function drawWave(){
+          var W = wave.width, H = wave.height;
+          wctx.clearRect(0,0,W,H);
+          wctx.fillStyle = "#121418"; wctx.fillRect(0,0,W,H);
+          wctx.strokeStyle = "rgba(255,255,255,.06)";
+          wctx.beginPath(); wctx.moveTo(0,H/2); wctx.lineTo(W,H/2); wctx.stroke();
+          if (!peaks.length){
+            wctx.fillStyle = "#39404a";
+            for (var i=0;i<60;i++){
+              var h = 6 + Math.abs(Math.sin(i*0.7))*14;
+              wctx.fillRect(10 + i*((W-20)/60), (H-h)/2, 5, h);
+            }
+            return;
+          }
+          var dur = player.duration || (state.buffer ? state.buffer.duration : 0);
+          var prog = dur ? (player.currentTime / dur) : 0;
+          var bw = W / peaks.length;
+          for (var k=0;k<peaks.length;k++){
+            var ph = Math.max(3, peaks[k] * (H - 18));
+            wctx.fillStyle = (k / peaks.length) <= prog ? "#2dd4bf" : "#4a5260";
+            wctx.fillRect(k*bw + 1, (H-ph)/2, Math.max(1.5, bw-2.2), ph);
+          }
+          if (dur){
+            wctx.fillStyle = "#f5b942";
+            wctx.fillRect(prog*W - 1, 4, 2, H-8);
+          }
+        }
+        wave.addEventListener("click", function(e){
+          if (!state.buffer || !player.duration) return;
+          var r = wave.getBoundingClientRect();
+          var ratio = (e.clientX - r.left) / r.width;
+          player.currentTime = Math.min(Math.max(0, ratio), 1) * player.duration;
+          drawWave();
+        });
+
+        /* ---------- meter ---------- */
+        var meterData = new Uint8Array(256);
+        function drawMeter(){
+          requestAnimationFrame(drawMeter);
+          var W = meter.width, H = meter.height;
+          mctx.clearRect(0,0,W,H);
+          mctx.fillStyle = "#121418"; mctx.fillRect(0,0,W,H);
+          var level = 0;
+          if (analyser && actx && !player.paused){
+            analyser.getByteTimeDomainData(meterData);
+            var sum = 0;
+            for (var i=0;i<meterData.length;i++){ var v=(meterData[i]-128)/128; sum += v*v; }
+            level = Math.sqrt(sum / meterData.length);
+          }
+          var db = level > 0.001 ? (20*Math.log10(level)) : -60;
+          meterDb.textContent = (db <= -59 ? "—" : db.toFixed(0)) + " dB";
+          var pct = Math.min(1, Math.max(0, (db + 55) / 55));
+          var segs = 42, on = Math.round(pct * segs);
+          for (var s=0;s<segs;s++){
+            var x = 4 + s * ((W-8)/segs);
+            var w = ((W-8)/segs) - 3;
+            var frac = s/segs;
+            mctx.fillStyle = s < on ? (frac > 0.85 ? "#f26d6d" : (frac > 0.65 ? "#f5b942" : "#2dd4bf")) : "#262b33";
+            mctx.fillRect(x, 5, w, H-10);
+          }
+        }
+        requestAnimationFrame(drawMeter);
+
+        /* ---------- file loading ---------- */
+        function setStatus(msg, kind, html){
+          statusEl.className = "status show " + (kind || "");
+          if (html) statusEl.innerHTML = msg; else statusEl.textContent = msg;
+        }
+        function clearStatus(){ statusEl.className = "status"; statusEl.textContent = ""; }
+
+        function loadFile(file){
+          if (!file) return;
+          if (file.type && file.type.indexOf("audio") !== 0 && !/\.(mp3|wav|ogg|oga|m4a|aac|flac|webm)$/i.test(file.name)){
+            setStatus("Esse arquivo não parece ser um áudio. Envie um MP3, WAV, OGG, M4A ou similar.", "err");
+            return;
+          }
+          clearStatus();
+          state.file = file;
+          state.fileName = file.name.replace(/\.[^.]+$/, "");
+          if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+          state.objectUrl = URL.createObjectURL(file);
+          player.src = state.objectUrl;
+          player.loop = loopOn.checked;
+
+          fileNameEl.textContent = file.name;
+          fileSubEl.textContent = "Carregando… · " + fmtSize(file.size);
+          drop.classList.add("has-file");
+          dropEmpty.hidden = true; dropFile.hidden = false;
+
+          var tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+          file.arrayBuffer().then(function(ab){
+            return tmpCtx.decodeAudioData(ab);
+          }).then(function(buffer){
+            state.buffer = buffer;
+            fileSubEl.textContent =
+              fmt(buffer.duration) + " · " + fmtSize(file.size) + " · " +
+              (buffer.sampleRate/1000).toFixed(1).replace(".", ",") + " kHz · " +
+              (buffer.numberOfChannels === 1 ? "mono" : "estéreo");
+            durTimeEl.textContent = fmt(buffer.duration);
+            waveHint.textContent = "Toque na onda para avançar ou voltar";
+            consoleEl.classList.remove("disabled");
+            playBtn.disabled = false; stopBtn.disabled = false; backBtn.disabled = false;
+            mp3Btn.disabled = false;
+            liveDot.classList.add("on"); liveTxt.textContent = "Áudio pronto";
+            computePeaks(buffer);
+            tmpCtx.close();
+          }).catch(function(){
+            tmpCtx.close();
+            setStatus("Não consegui ler esse áudio neste aparelho. Tente outro arquivo (MP3 ou WAV funcionam melhor).", "err");
+          });
+        }
+
+        drop.addEventListener("click", function(e){
+          if (e.target === changeBtn || changeBtn.contains(e.target)) return;
+          if (!drop.classList.contains("has-file")) fileInput.click();
+        });
+        drop.addEventListener("keydown", function(e){
+          if ((e.key === "Enter" || e.key === " ") && !drop.classList.contains("has-file")){
+            e.preventDefault(); fileInput.click();
+          }
+        });
+        changeBtn.addEventListener("click", function(e){ e.stopPropagation(); fileInput.click(); });
+        fileInput.addEventListener("change", function(){ loadFile(fileInput.files[0]); fileInput.value = ""; });
+        ["dragenter","dragover"].forEach(function(ev){
+          drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("drag"); });
+        });
+        ["dragleave","drop"].forEach(function(ev){
+          drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("drag"); });
+        });
+        drop.addEventListener("drop", function(e){
+          var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          loadFile(f);
+        });
+
+        /* ---------- transport ---------- */
+        function setPlayUI(playing){
+          playIcon.style.display = playing ? "none" : "block";
+          pauseIcon.style.display = playing ? "block" : "none";
+          liveTxt.textContent = playing ? "Tocando" : (state.buffer ? "Áudio pronto" : "Nenhum áudio");
+        }
+        playBtn.addEventListener("click", function(){
+          if (!state.buffer) return;
+          ensureGraph();
+          if (actx.state === "suspended") actx.resume();
+          if (player.paused){ player.play(); } else { player.pause(); }
+        });
+        stopBtn.addEventListener("click", function(){ player.pause(); player.currentTime = 0; drawWave(); });
+        backBtn.addEventListener("click", function(){ player.currentTime = Math.max(0, player.currentTime - 10); });
+        player.addEventListener("play", function(){ setPlayUI(true); });
+        player.addEventListener("pause", function(){ setPlayUI(false); });
+        player.addEventListener("ended", function(){ setPlayUI(false); drawWave(); });
+        player.addEventListener("timeupdate", function(){
+          curTimeEl.textContent = fmt(player.currentTime);
+          drawWave();
+        });
+        player.addEventListener("loadedmetadata", function(){ durTimeEl.textContent = fmt(player.duration); });
+
+        function setBypass(b){
+          state.bypass = b;
+          abDry.classList.toggle("active", b); abDry.classList.toggle("dry", b);
+          abWet.classList.toggle("active", !b);
+          applyParams();
+        }
+        abDry.addEventListener("click", function(){ setBypass(true); });
+        abWet.addEventListener("click", function(){ setBypass(false); });
+
+        /* ---------- controls ---------- */
+        Object.keys(ranges).forEach(function(k){
+          ranges[k].addEventListener("input", function(){
+            applyParams();
+            if (k !== "vol") markCustomPreset();
+          });
+        });
+        echoOn.addEventListener("change", applyParams);
+        loopOn.addEventListener("change", function(){ player.loop = loopOn.checked; });
+
+        function markCustomPreset(){
+          document.querySelectorAll(".preset").forEach(function(b){ b.classList.remove("active"); });
+        }
+        document.querySelectorAll(".preset").forEach(function(btn){
+          btn.addEventListener("click", function(){
+            var p = PRESETS[btn.getAttribute("data-preset")];
+            if (!p) return;
+            ranges.delay.value = p.delay; ranges.feedback.value = p.feedback;
+            ranges.tone.value = p.tone; ranges.mix.value = p.mix;
+            if (!echoOn.checked) echoOn.checked = true;
+            setBypass(false);
+            markCustomPreset(); btn.classList.add("active");
+            applyParams();
+          });
+        });
+
+        /* ---------- MP3 export ---------- */
+        function tailSeconds(p){
+          if (!echoOn.checked || p.mix === 0 || p.feedback <= 0) return 0.3;
+          var repeats = Math.log(0.001) / Math.log(p.feedback);
+          return Math.min(6, Math.max(0.5, p.delay * repeats));
+        }
+        function floatTo16(arr){
+          var out = new Int16Array(arr.length);
+          for (var i=0;i<arr.length;i++){
+            var s = Math.max(-1, Math.min(1, arr[i]));
+            out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+          }
+          return out;
+        }
+
+        mp3Btn.addEventListener("click", function(){
+          if (!state.buffer || state.exporting) return;
+          if (typeof lamejs === "undefined" || !lamejs.Mp3Encoder){
+            setStatus("A biblioteca de MP3 não carregou (verifique a conexão) e não foi possível gerar o arquivo agora. Tente novamente em instantes.", "err");
+            return;
+          }
+          state.exporting = true;
+          mp3Btn.disabled = true; clearStatus();
+          progress.classList.add("show");
+          progressBar.style.width = "4%";
+          progressMsg.textContent = "Aplicando o eco no áudio…";
+
+          var p = params();
+          var srcBuf = state.buffer;
+          var sampleRate = srcBuf.sampleRate;
+          var channels = Math.min(2, srcBuf.numberOfChannels);
+          var tail = tailSeconds(p);
+          var totalLen = Math.ceil((srcBuf.duration + tail) * sampleRate);
+
+          var OfflineAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+          var off = new OfflineAC(channels, totalLen, sampleRate);
+          var src = off.createBufferSource(); src.buffer = srcBuf;
+          var g = gainsFor(p);
+          var dry = off.createGain(); dry.gain.value = g.dry;
+          var wet = off.createGain(); wet.gain.value = g.wet;
+          var dly = off.createDelay(2.0); dly.delayTime.value = p.delay;
+          var fb = off.createGain(); fb.gain.value = echoOn.checked ? p.feedback : 0;
+          var flt = off.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.value = p.tone;
+          var vol = off.createGain(); vol.gain.value = p.vol;
+
+          src.connect(dry); dry.connect(vol);
+          src.connect(dly);
+          dly.connect(flt); flt.connect(fb); fb.connect(dly);
+          dly.connect(wet); wet.connect(vol);
+          vol.connect(off.destination);
+          src.start(0);
+
+          off.startRendering().then(function(rendered){
+            progressBar.style.width = "45%";
+            progressMsg.textContent = "Convertendo para MP3 (" + bitrateSel.value + " kbps)…";
+            return encodeMp3(rendered, channels, sampleRate, parseInt(bitrateSel.value, 10));
+          }).then(function(blob){
+            progressBar.style.width = "100%";
+            progressMsg.textContent = "Pronto!";
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = url;
+            a.download = (state.fileName || "audio") + "-eco.mp3";
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+            setStatus("MP3 gerado: <b>" + (state.fileName || "audio") + "-eco.mp3</b> (" + fmtSize(blob.size) + ") — o download já começou. Se não começou, <a href=\"" + url + "\">toque aqui para baixar</a>.", "ok", true);
+            state.exporting = false; mp3Btn.disabled = false;
+            setTimeout(function(){ progress.classList.remove("show"); }, 1200);
+          }).catch(function(err){
+            state.exporting = false; mp3Btn.disabled = false;
+            progress.classList.remove("show");
+            setStatus("Algo deu errado ao gerar o MP3. Tente de novo — se persistir, use um áudio mais curto.", "err");
+          });
+        });
+
+        function encodeMp3(rendered, channels, sampleRate, bitrate){
+          return new Promise(function(resolve, reject){
+            try {
+              var encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
+              var left = floatTo16(rendered.getChannelData(0));
+              var right = channels > 1 ? floatTo16(rendered.getChannelData(1)) : null;
+              var parts = [];
+              var block = 1152;
+              var totalBlocks = Math.ceil(left.length / block);
+              var i = 0;
+              function step(){
+                var start = performance.now();
+                while (i < totalBlocks && performance.now() - start < 40){
+                  var s = i * block;
+                  var lChunk = left.subarray(s, s + block);
+                  var data = right ? encoder.encodeBuffer(lChunk, right.subarray(s, s + block))
+                                   : encoder.encodeBuffer(lChunk);
+                  if (data.length) parts.push(new Uint8Array(data));
+                  i++;
+                }
+                progressBar.style.width = (45 + Math.round((i/totalBlocks) * 50)) + "%";
+                if (i < totalBlocks){ setTimeout(step, 0); }
+                else {
+                  var end = encoder.flush();
+                  if (end.length) parts.push(new Uint8Array(end));
+                  resolve(new Blob(parts, { type: "audio/mpeg" }));
+                }
+              }
+              step();
+            } catch(e){ reject(e); }
+          });
+        }
+
+        applyParams();
+        drawWave();
+      })();
+    </script>
+  </body>
+</html>
